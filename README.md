@@ -5,3 +5,5 @@ El objetivo es que el alumno entienda estos conceptos, por lo que el código y l
 Este proyecto sirve también como fuente de código para el pipeline de Jenkins..
 
 Prueba de conexion GitHub y Jenkins.
+
+Prueba de conexion GitHub y Jenkins en rama creada en vsCode.
