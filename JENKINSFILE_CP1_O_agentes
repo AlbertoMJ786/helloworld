@@ -106,6 +106,8 @@ pipeline {
                     //Guardamos el informe para la etapa Results
                     stash name: 'informe-rest',includes: 'result-rest.xml'
 
+                    // Pausa temporal para comprobar los procesos
+                    sleep time: 1, unit: 'MINUTES'
                     
                     // Limpiamos el workspace de Jenkins de esta etapa
                     deleteDir()
