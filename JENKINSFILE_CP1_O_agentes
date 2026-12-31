@@ -1,0 +1,135 @@
+pipeline {
+    agent any
+
+     stages {
+        stage('Get Code') {
+            steps {
+                echo "Nodo Jenkins: ${env.NODE_NAME}"
+                bat 'whoami'
+                bat 'hostname'
+                bat 'echo %WORKSPACE%'
+
+                // Limpiamos el workspace antes de descargar
+                deleteDir()
+
+                // Obtener código del repo
+                git 'https://github.com/AlbertoMJ786/helloworld.git'
+
+                // Guardar el código para las etapas de otros agentes
+                stash name: 'codigo', includes: '**/*', excludes: 'result-*.xml'
+
+                // Limpiamos después de guardar el código
+                deleteDir()
+            }
+        }
+
+    stage('Build') {
+        steps {
+            echo "Nodo Jenkins: ${env.NODE_NAME}"
+            bat 'whoami'
+            bat 'hostname'
+            bat 'echo %WORKSPACE%'
+
+            // Recuperamos el código guardado en Get Code
+            unstash 'codigo'
+
+            echo 'Eyyyy, esto es Python. No hay que compilar nada!!!'
+	        echo WORKSPACE
+	        bat 'dir'
+
+            // Limpiamos el workspace al terminar Build
+            deleteDir()
+        }
+    }
+
+    stage('Tests')
+    {
+        parallel {
+            stage('Unit') {
+                agent{
+                    label 'agentOptional1'
+                }
+                steps {
+                    echo "Nodo Jenkins: ${env.NODE_NAME}"
+                    bat 'whoami'
+                    bat 'hostname'
+                    bat 'echo %WORKSPACE%'
+
+                    // Limpiamos el workspace de Jenkins de esta etapa
+                    deleteDir()
+
+                    // Recuperamos el código guardado en Get Code
+                    unstash 'codigo'
+
+                    catchError(buildResult: 'UNSTABLE', stageResult: 'FAILURE') {
+                        bat '''
+                                set PYTHONPATH=%WORKSPACE%
+                                python -m pytest --junitxml=result-unit.xml test\\unit
+                        '''
+                    }
+                    //Guardamos el informe para la etapa Results
+                    stash name: 'informe-unit',includes: 'result-unit.xml'
+
+                    // Limpiar al terminar
+                    deleteDir()
+                }
+            }
+            
+            stage('Rest') {
+                agent {
+                    label 'agentOptional2'
+                }
+                steps {
+                    echo "Nodo Jenkins: ${env.NODE_NAME}"
+                    bat 'whoami'
+                    bat 'hostname'
+                    bat 'echo %WORKSPACE%'
+
+                    
+                    // Limpiamos el workspace de Jenkins de esta etapa
+                    deleteDir()
+
+                   // Recuperamos el código guardado en Get Code
+                    unstash 'codigo'
+                    bat '''
+                        set FLASK_APP=app\\api.py
+                        set FLASK_ENV=development
+                        start flask run
+                        start java -jar C:\\DevOps\\tools\\wiremock-standalone-3.13.2.jar --port 9090 --root-dir test\\wiremock
+
+						ping 127.0.0.1 -n 5
+
+                        set PYTHONPATH=%WORKSPACE%
+                        python -m pytest --junitxml=result-rest.xml test\\rest
+                    '''
+
+                    //Guardamos el informe para la etapa Results
+                    stash name: 'informe-rest',includes: 'result-rest.xml'
+
+                    
+                    // Limpiamos el workspace de Jenkins de esta etapa
+                    deleteDir()
+                }    
+            }    
+        }
+    }
+    
+    stage ('Results') {
+        steps {
+            echo "Nodo Jenkins: ${env.NODE_NAME}"
+            bat 'whoami'
+            bat 'hostname'
+            bat 'echo %WORKSPACE%'
+            //recuperamos el informe de las pruebas unitarias
+            unstash 'informe-unit'
+            //recuperamos el informe de las pruebas REST
+            unstash 'informe-rest'
+            // publicar y leer los informes
+            junit 'result*.xml'
+
+            // Limpiamos el workspace de Jenkins de esta etapa
+            deleteDir()
+        }
+    }
+  }
+}
